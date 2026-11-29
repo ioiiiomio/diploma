@@ -49,6 +49,8 @@ class Settings(BaseSettings):
 
     # worker
     progress_write_interval_sec: float = Field(default=1.0, description="throttle for progress writes")
+    job_heartbeat_sec: float = Field(default=15.0, description="how often a running job proves that its worker is alive")
+    job_stale_sec: int = Field(default=120, description="a running job without a heartbeat for this long is failed (retryable)")
 
     @property
     def cors_origin_list(self) -> list[str]:

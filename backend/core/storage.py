@@ -19,7 +19,7 @@ def _http_client() -> urllib3.PoolManager:
     """Fail fast when MinIO is down (default minio retries block for ~30 s) but allow slow multi-GB transfers."""
     return urllib3.PoolManager(
         timeout=urllib3.Timeout(connect=5.0, read=300.0),
-        retries=urllib3.Retry(total=3, backoff_factor=0.3, status_forcelist=[500, 502, 503, 504]),
+        retries=urllib3.Retry(total=2, backoff_factor=0.3, status_forcelist=[500, 502, 503, 504]),
     )
 
 

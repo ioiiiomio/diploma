@@ -99,7 +99,11 @@ def create_job(
         job_id = uuid.uuid4()
         audio_key = f"audio/{user.id}/{job_id}{ext}"
         content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-        storage.upload_file(audio_key, tmp_path, content_type)
+        try:
+            storage.upload_file(audio_key, tmp_path, content_type)
+        except Exception:
+            log.exception("could not store the uploaded audio")
+            raise AppError(503, "storage_unavailable", "File storage is unavailable. Try again later.") from None
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)

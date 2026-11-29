@@ -7,6 +7,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger(__name__)
@@ -54,6 +55,13 @@ def install_error_handlers(app: FastAPI) -> None:
         loc = ".".join(str(p) for p in first.get("loc", []) if p not in ("body", "query", "form"))
         msg = f"{loc}: {first.get('msg', 'invalid value')}" if loc else first.get("msg", "invalid request")
         return JSONResponse(status_code=422, content=_body("validation_error", msg, {"field": loc or None}))
+
+    async def _db_unavailable(_: Request, exc: Exception):
+        log.error("database unavailable: %s", exc)
+        return JSONResponse(status_code=503, content=_body("service_unavailable", "The service is temporarily unavailable."))
+
+    app.add_exception_handler(OperationalError, _db_unavailable)
+    app.add_exception_handler(InterfaceError, _db_unavailable)
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception):

@@ -16,6 +16,8 @@ def _make_engine(url: str):
     kwargs: dict = {"pool_pre_ping": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
+    elif url.startswith("postgresql"):
+        kwargs["connect_args"] = {"connect_timeout": 3}  # report an unreachable database quickly
     eng = create_engine(url, **kwargs)
     if url.startswith("sqlite"):  # make ON DELETE CASCADE / SET NULL work in tests
 

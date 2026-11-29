@@ -10,6 +10,7 @@ from models.types import UTCDateTime, utcnow
 
 JOB_STATUSES = ("queued", "transcribing", "scoring", "summarizing", "done", "failed")
 ACTIVE_STATUSES = ("queued", "transcribing", "scoring", "summarizing")
+RUNNING_STATUSES = ("transcribing", "scoring", "summarizing")  # picked up by a worker
 
 
 class Job(Base):
@@ -31,6 +32,8 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # touched every few seconds by the worker that is processing the job; a stale value means the worker died
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
     user = relationship("User", lazy="joined")
     segments = relationship("Segment", cascade="all, delete-orphan", passive_deletes=True, order_by="Segment.idx")

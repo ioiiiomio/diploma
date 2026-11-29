@@ -80,7 +80,7 @@ button { cursor: pointer; }
 .badge-lime { background: var(--lime-soft); color: #3a5200; }
 
 /* Tables */
-.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.table-wrap { position: relative; /* contains absolutely positioned .sr-only cells */ overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .table { width: 100%; border-collapse: collapse; }
 .table th { text-align: left; font-size: 13px; font-weight: 650; color: var(--text-muted); padding: 14px 16px; background: var(--surface-2); white-space: nowrap; }
 .table td { padding: 14px 16px; border-top: 1px solid var(--border); vertical-align: middle; }

@@ -75,6 +75,7 @@
 .adm-tone-lime { background: var(--lime-soft); color: #3c5a00; }
 .adm-tone-neutral { background: var(--neutral-bg); color: var(--text-muted); }
 
+.adm-grid-2 > *, .adm-card { min-width: 0; } /* grid/flex children may shrink: a long e-mail must not widen the page */
 .adm-grid-2 { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 18px; margin-bottom: 18px; }
 .adm-grid-2--even { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 
@@ -263,7 +264,7 @@
 .adm-meta > div { padding: 0 28px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
 .adm-meta dt { font-size: 13px; color: var(--text-muted); }
 .adm-meta dd { margin: 0; font-weight: 700; font-size: 17px; }
-.adm-detail-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.adm-detail-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .adm-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .adm-plan-box { display: flex; align-items: stretch; gap: 24px; padding: 18px 20px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--border); flex-wrap: wrap; }
 .adm-plan-main { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
@@ -293,3 +294,9 @@
   .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adm-meta { display: none; }
 }
+
+/* Compact tables inside cards (subscription history, recent jobs): keep every column readable at 1366 px */
+.adm-card .table { font-size: 13.5px; }
+.adm-card .table th, .adm-card .table td { padding: 11px 8px; white-space: nowrap; }
+.adm-card .table td:has(.badge) { white-space: nowrap; }
+.adm-card .table td:last-child { white-space: normal; min-width: 92px; }

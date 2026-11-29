@@ -58,6 +58,7 @@ test('a Free user cannot use compare mode, and /admin is closed to non-admins', 
 test('admin sees users with their plan and can open the plan dialog', async ({ page }) => {
   await login(page, { email: process.env.ADMIN_EMAIL ?? 'admin@summyai.kz', password: process.env.ADMIN_PASSWORD ?? 'ChangeMe123!' })
   await page.goto('/admin/users')
+  await page.getByPlaceholder(/Search by name or email/).fill('demo.') // robust on a DB with many users
   await expect(page.getByText('demo.pro@summyai.kz')).toBeVisible()
   await expect(page.getByText('demo.free@summyai.kz')).toBeVisible()
   await page.getByText('Demo Free').first().click()

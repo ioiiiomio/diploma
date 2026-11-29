@@ -1,16 +1,39 @@
 """Job persistence: saving pipeline results, building the result payload and comparison stats."""
+import logging
 import uuid
 from collections.abc import Sequence
+from datetime import timedelta
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.orm import Session
 
 from api.schemas import ResultOut, ResultStats, WordCounts
 from models import Job, Segment, StageTiming, Summary
+from models.job import RUNNING_STATUSES
 from models.types import utcnow
 from pipeline.interface import PipelineResult, Summaries
 from pipeline.interface import Segment as SegmentModel
 from services.activity import log_event
+
+log = logging.getLogger(__name__)
+
+INTERRUPTED_MESSAGE = "Processing was interrupted (the worker stopped unexpectedly). Please retry."
+
+
+def recover_orphaned_jobs(db: Session, stale_sec: int) -> list[uuid.UUID]:
+    """Fail jobs that look 'running' but whose worker is gone (no heartbeat for `stale_sec`), so the user can retry.
+
+    Without this a job whose worker was killed would sit in e.g. "transcribing 12%" forever.
+    """
+    cutoff = utcnow() - timedelta(seconds=stale_sec)
+    last_seen = func.coalesce(Job.heartbeat_at, Job.started_at, Job.created_at)
+    orphans = db.scalars(select(Job).where(Job.status.in_(RUNNING_STATUSES), last_seen < cutoff)).unique().all()
+    recovered = []
+    for job in orphans:
+        log.warning("failing orphaned job", extra={"job_id": str(job.id), "status": job.status})
+        mark_failed(db, job, INTERRUPTED_MESSAGE, stage=job.status)
+        recovered.append(job.id)
+    return recovered
 
 
 def enqueue_job(job_id: uuid.UUID) -> None:

@@ -56,7 +56,9 @@
     "user_not_found": "User not found.",
     "plan_not_found": "Plan not found.",
     "invalid_expiry": "The expiry date must be in the future.",
-    "cannot_modify_self": "You can't block or demote your own account."
+    "cannot_modify_self": "You can't block or demote your own account.",
+    "storage_unavailable": "File storage is unavailable. Please try again in a moment.",
+    "service_unavailable": "The service is temporarily unavailable. Please try again in a moment."
   },
   "landing": {
     "nav": {

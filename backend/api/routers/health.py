@@ -1,12 +1,12 @@
 import logging
 
-import redis
 from fastapi import APIRouter, Response
 from sqlalchemy import text
 
 from api.schemas import HealthOut
 from core.config import get_settings
 from core.db import engine
+from core.redis_client import fast_redis
 from core.storage import get_storage
 
 router = APIRouter(tags=["health"])
@@ -24,7 +24,7 @@ def health(response: Response):
         log.warning("health: db failed: %s", exc)
         checks["db"] = "error"
     try:
-        redis.Redis.from_url(get_settings().redis_url, socket_connect_timeout=1, socket_timeout=1).ping()
+        fast_redis(get_settings().redis_url, timeout=1.0).ping()
         checks["redis"] = "ok"
     except Exception as exc:
         log.warning("health: redis failed: %s", exc)

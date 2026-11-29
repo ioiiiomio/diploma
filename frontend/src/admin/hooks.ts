@@ -8,8 +8,10 @@ export function useParam(name: string): [string, (value: string) => void] {
   const set = useCallback(
     (next: string) =>
       setParams(
-        (prev) => {
-          const n = new URLSearchParams(prev)
+        () => {
+          // Read the CURRENT url, not the router's snapshot: setSearchParams updaters are not queued, so two quick
+          // filter changes would otherwise both start from the same stale params and the second would undo the first.
+          const n = new URLSearchParams(window.location.search)
           if (next) n.set(name, next)
           else n.delete(name)
           if (name !== 'page') n.delete('page')

@@ -22,11 +22,15 @@ celery_app.conf.update(
     task_acks_late=True,              # a crashed worker's job is re-delivered
     task_reject_on_worker_lost=True,
     broker_connection_retry_on_startup=True,
+    # publishing from the API while Redis is down must fail fast (the API answers 503 queue_unavailable)
+    task_publish_retry_policy={"max_retries": 1, "interval_start": 0, "interval_step": 0.2, "interval_max": 0.5},
+    broker_connection_timeout=2,
     broker_transport_options={"visibility_timeout": 6 * 3600},  # jobs can run for a long time
     task_ignore_result=True,          # state lives in PostgreSQL, not in a Celery result backend
     timezone="UTC",
     beat_schedule={
         "expire-subscriptions-daily": {"task": "summyai.expire_subscriptions", "schedule": crontab(hour=0, minute=5)},
+        "recover-orphaned-jobs": {"task": "summyai.recover_orphans", "schedule": 60.0},
     },
 )
 

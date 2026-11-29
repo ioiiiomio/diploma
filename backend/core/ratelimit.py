@@ -6,6 +6,7 @@ import time
 import redis
 
 from core.config import get_settings
+from core.redis_client import fast_redis
 
 log = logging.getLogger(__name__)
 
@@ -16,12 +17,16 @@ class RateLimiter:
         self._client: redis.Redis | None = None
         self._mem: dict[str, tuple[int, float]] = {}
         self._lock = threading.Lock()
+        self._redis_down_until = 0.0  # circuit breaker: after a Redis failure use memory for a while
+
+    def _trip(self) -> None:
+        self._redis_down_until = time.monotonic() + 30.0
 
     def _r(self) -> redis.Redis | None:
-        if not self._redis_url:
+        if not self._redis_url or time.monotonic() < self._redis_down_until:
             return None
         if self._client is None:
-            self._client = redis.Redis.from_url(self._redis_url, socket_connect_timeout=0.5, socket_timeout=0.5)
+            self._client = fast_redis(self._redis_url)
         return self._client
 
     def count(self, key: str) -> int:
@@ -30,7 +35,8 @@ class RateLimiter:
             if r is not None:
                 return int(r.get(key) or 0)
         except redis.RedisError:
-            log.warning("rate limiter: redis unavailable, using memory")
+            log.warning("rate limiter: redis unavailable, using memory for 30 s")
+            self._trip()
         with self._lock:
             n, exp = self._mem.get(key, (0, 0.0))
             return n if exp > time.monotonic() else 0
@@ -44,7 +50,8 @@ class RateLimiter:
                 pipe.expire(key, window_sec, nx=True)
                 return int(pipe.execute()[0])
         except redis.RedisError:
-            log.warning("rate limiter: redis unavailable, using memory")
+            log.warning("rate limiter: redis unavailable, using memory for 30 s")
+            self._trip()
         with self._lock:
             n, exp = self._mem.get(key, (0, 0.0))
             if exp <= time.monotonic():
@@ -58,7 +65,7 @@ class RateLimiter:
             if r is not None:
                 r.delete(key)
         except redis.RedisError:
-            pass
+            self._trip()
         with self._lock:
             self._mem.pop(key, None)
 
