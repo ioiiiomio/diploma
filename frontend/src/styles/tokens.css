@@ -1,0 +1,56 @@
+/* Design tokens, taken from the SummyAI mockups (light, pale-blue canvas, navy primary, lime accent). */
+:root {
+  color-scheme: light;
+
+  --bg: #f3f6ff;
+  --bg-wave: #dbe7ff;
+  --surface: #ffffff;
+  --surface-2: #f6f8ff;
+  --surface-3: #eef2ff;
+  --border: #e3e8f6;
+  --border-strong: #ccd5ee;
+
+  --text: #0c1033;
+  --text-muted: #565e82;
+  --text-faint: #7f87a6;
+
+  --primary: #1b1ba6;
+  --primary-hover: #13138a;
+  --primary-grad: linear-gradient(180deg, #2828c8 0%, #15158f 100%);
+  --on-primary: #ffffff;
+  --indigo: #3a3ad6;
+  --indigo-soft: #e8eaff;
+
+  --lime: #d3f55b;
+  --lime-hover: #c4ea3f;
+  --lime-soft: #eefbc4;
+  --on-lime: #0c1033;
+
+  --success: #2b7a12;
+  --success-bg: #dff7bd;
+  --danger: #c3252f;
+  --danger-bg: #ffe3e5;
+  --warning: #9a5700;
+  --warning-bg: #fff0cc;
+  --info: #2530c9;
+  --info-bg: #e6e9ff;
+  --neutral-bg: #eceff8;
+
+  /* Importance 0-4: always shown with a number AND a label, never colour alone */
+  --score-0-bg: #eceff8; --score-0-fg: #4b5273;
+  --score-1-bg: #e1ebff; --score-1-fg: #274aa6;
+  --score-2-bg: #d3f1ee; --score-2-fg: #0a625c;
+  --score-3-bg: #fde8b4; --score-3-fg: #754500;
+  --score-4-bg: #d3f55b; --score-4-fg: #1c3200;
+
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgb(20 30 80 / 6%);
+  --shadow: 0 8px 24px rgb(40 60 160 / 10%);
+  --shadow-lg: 0 20px 50px rgb(30 40 120 / 18%);
+  --focus: 0 0 0 3px rgb(58 58 214 / 35%);
+
+  --font: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

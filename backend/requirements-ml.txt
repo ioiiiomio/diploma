@@ -1,0 +1,8 @@
+# Optional: ML dependencies for the REAL pipeline (backend/pipeline/real/).
+# Not installed in the dev image. Build the GPU image with:
+#   docker build --build-arg INSTALL_ML=1 -t summyai-backend-gpu backend/
+# Zhaniya pins the exact versions when she integrates the real pipeline.
+whisperx
+torch
+transformers
+huggingface_hub

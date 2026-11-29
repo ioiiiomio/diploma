@@ -1,0 +1,43 @@
+# secrets / env
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# runtime data, uploads, datasets
+data/
+uploads/
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+!backend/tests/fixtures/**
+
+# model weights (never commit — see README, "Real pipeline")
+*.bin
+*.safetensors
+*.pt
+*.ckpt
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/

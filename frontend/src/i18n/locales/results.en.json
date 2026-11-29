@@ -1,0 +1,83 @@
+{
+  "modes": { "filtered": "Filtered", "baseline": "Baseline", "both": "Compare both" },
+  "threshold": "Importance ≥ {{n}}",
+  "meta": { "duration": "Duration", "language": "Audio language", "mode": "Mode" },
+  "loadError": "Couldn't load the result",
+  "units": { "h": "h", "min": "min", "s": "s" },
+  "summary": {
+    "title": "Summary",
+    "filteredTitle": "Filtered summary",
+    "filteredHint": "Built from important segments only",
+    "baselineTitle": "Baseline summary",
+    "baselineHint": "Built from the full transcript",
+    "empty": "No summary was produced for this recording.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy"
+  },
+  "export": {
+    "label": "Export",
+    "as": "Export as {{format}}",
+    "failed": "Couldn't download the file"
+  },
+  "compare": {
+    "title": "Compare summaries",
+    "subtitle": "The same recording, summarised from important segments only and from the full transcript."
+  },
+  "stats": {
+    "title": "Comparison stats",
+    "variantFiltered": "Filtered",
+    "variantBaseline": "Baseline",
+    "segments": "Segments kept",
+    "segmentsValue": "{{kept}} of {{total}}",
+    "kept": "kept",
+    "dropped": "dropped",
+    "segmentsPct": "{{pct}} of segments kept",
+    "barAria": "{{kept}} segments kept, {{dropped}} dropped",
+    "transcriptUsed": "Transcript used",
+    "durationDetail": "{{kept}} of {{total}} of speech",
+    "time": "Processing time",
+    "words": "Summary length",
+    "words_one": "{{count}} word",
+    "words_other": "{{count}} words",
+    "stages": "Time per stage"
+  },
+  "stages": {
+    "transcribing": "Transcription",
+    "scoring": "Importance scoring",
+    "summarizing_filtered": "Summary (filtered)",
+    "summarizing_baseline": "Summary (baseline)"
+  },
+  "transcript": {
+    "title": "Transcript",
+    "listAria": "Transcript segments",
+    "speaker": "Speaker {{n}}",
+    "showing_one": "Showing {{shown}} of {{count}} segment",
+    "showing_other": "Showing {{shown}} of {{count}} segments",
+    "filtersLabel": "Filter by importance",
+    "chipAria": "Importance {{score}}: {{label}} ({{count}})",
+    "onlyKept": "Show only kept segments",
+    "clear": "Clear filters",
+    "noMatch": "No segments match the current filters.",
+    "empty": "This recording has no transcript segments.",
+    "playFrom": "Play from {{time}}",
+    "droppedSr": "Filtered out: below the importance threshold.",
+    "follow": "Follow playback",
+    "legend": "What do the scores mean?"
+  },
+  "scores": {
+    "0": { "label": "Noise", "desc": "Noise, filler, backchannel" },
+    "1": { "label": "Supporting", "desc": "Supporting detail" },
+    "2": { "label": "Useful", "desc": "Useful information" },
+    "3": { "label": "Key", "desc": "Key information" },
+    "4": { "label": "Core point", "desc": "Core point" },
+    "aria": "Importance {{score}}: {{label}}"
+  },
+  "player": {
+    "label": "Audio player",
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Seek in recording",
+    "unavailable": "Audio playback isn't available for this recording."
+  }
+}
