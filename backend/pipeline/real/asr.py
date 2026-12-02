@@ -71,12 +71,17 @@ def _diarizer(cfg: RealPipelineConfig):
     return _cache["diarize"]
 
 
-def preload(cfg: RealPipelineConfig, langs: tuple[str, ...] = ("en", "ru", "kk")) -> None:
+def ensure_loaded(cfg: RealPipelineConfig, lang: str) -> None:
+    """Load (or download) everything transcribe() needs for this language. Cached: instant after the first call."""
     _whisper(cfg)
-    for lang in langs:
-        _aligner(cfg, lang)
+    _aligner(cfg, lang)
     if cfg.diarize:
         _diarizer(cfg)
+
+
+def preload(cfg: RealPipelineConfig, langs: tuple[str, ...] = ("en", "ru", "kk")) -> None:
+    for lang in langs:
+        ensure_loaded(cfg, lang)
 
 
 def _sub(progress: Progress | None, lo: float, hi: float) -> Callable[[float], None]:

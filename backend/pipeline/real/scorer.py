@@ -103,6 +103,10 @@ def _load(repo_id: str, cfg: RealPipelineConfig):
     return _cache[repo_id]
 
 
+def ensure_loaded(cfg: RealPipelineConfig, lang: str) -> None:
+    _load(cfg.scorer_for(lang), cfg)
+
+
 def preload(cfg: RealPipelineConfig, langs: tuple[str, ...] = ("en", "ru", "kk")) -> None:
     for repo in {cfg.scorer_for(lang) for lang in langs}:
         _load(repo, cfg)

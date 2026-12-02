@@ -125,6 +125,10 @@ def _load(cfg: RealPipelineConfig):
     return _cache[key]
 
 
+def ensure_loaded(cfg: RealPipelineConfig) -> None:
+    _load(cfg)
+
+
 def preload(cfg: RealPipelineConfig) -> None:
     _load(cfg)
 

@@ -14,6 +14,16 @@ RAW = [
 SCORES = [0, 4, 1]
 
 
+@pytest.fixture(autouse=True)
+def no_model_loading(monkeypatch):
+    """The real loaders would import torch / whisperx; record which ones run instead."""
+    loaded = []
+    monkeypatch.setattr(asr, "ensure_loaded", lambda cfg, lang: loaded.append(("asr", lang)))
+    monkeypatch.setattr(scorer, "ensure_loaded", lambda cfg, lang: loaded.append(("scorer", lang)))
+    monkeypatch.setattr(summarizer, "ensure_loaded", lambda cfg: loaded.append(("summarizer", None)))
+    return loaded
+
+
 @pytest.fixture
 def audio(tmp_path):
     p = tmp_path / "a.wav"
@@ -66,9 +76,28 @@ def test_both_mode_shapes_and_filtering(audio, fake_stages):
     assert {st for st, _ in events} == {"transcribing", "scoring", "summarizing"}
 
 
-def test_baseline_mode_skips_scoring(audio, fake_stages, monkeypatch):
+def test_models_load_before_the_timers(audio, fake_stages, no_model_loading, monkeypatch):
+    order = []
+    original = asr.transcribe
+    monkeypatch.setattr(asr, "transcribe", lambda *a, **k: (order.append(list(no_model_loading)), original(*a, **k))[1])
+    real.run_pipeline(audio, "ru", "both")
+    assert order[0] == [("asr", "ru"), ("scorer", "ru"), ("summarizer", None)]
+
+
+def test_model_loading_failure_names_the_stage(audio, fake_stages, monkeypatch):
+    def gated(cfg):
+        raise OSError("401 Client Error: access to model Qwen/Qwen3-8B is restricted")
+
+    monkeypatch.setattr(summarizer, "ensure_loaded", gated)
+    with pytest.raises(PipelineError) as exc:
+        real.run_pipeline(audio, "en", "both")
+    assert exc.value.stage == "summarizing" and "401" in exc.value.message
+
+
+def test_baseline_mode_skips_scoring(audio, fake_stages, no_model_loading, monkeypatch):
     monkeypatch.setattr(scorer, "score", lambda *a, **k: pytest.fail("scoring must not run in baseline mode"))
     res = real.run_pipeline(audio, "kk", "baseline")
+    assert ("scorer", "kk") not in no_model_loading
     assert all(s.score is None and s.kept for s in res.segments)
     assert res.summaries.filtered is None and res.summaries.baseline == "summary of 3 lines"
     assert "scoring" not in res.timings_sec

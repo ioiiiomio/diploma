@@ -61,6 +61,21 @@ def run_pipeline(
 
     cfg = load_config()
     timings: dict[str, float] = {}
+    use_scores = mode in ("filtered", "both")
+
+    # 0. load every model this job needs BEFORE the stage timers start: otherwise the first job after a worker
+    #    (re)start would count model download / loading time as transcribing / summarizing time
+    t0 = time.perf_counter()
+    for stage, load in (
+        ("transcribing", lambda: asr.ensure_loaded(cfg, lang)),
+        ("scoring", lambda: scorer.ensure_loaded(cfg, lang) if use_scores else None),
+        ("summarizing", lambda: summarizer.ensure_loaded(cfg)),
+    ):
+        try:
+            load()
+        except Exception as exc:
+            raise _wrap(stage, exc) from exc
+    log.info("models ready", extra={"seconds": round(time.perf_counter() - t0, 1)})
 
     # 1. transcription + alignment + diarization
     t0 = time.perf_counter()
@@ -73,7 +88,6 @@ def run_pipeline(
         raise PipelineError("transcribing", "no speech was recognized in the recording")
 
     # 2. importance scoring (skipped in baseline-only mode)
-    use_scores = mode in ("filtered", "both")
     scores: list[int | None] = [None] * len(raw)
     if use_scores:
         t0 = time.perf_counter()
