@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import sys
 import time
 from dataclasses import replace
 
@@ -37,7 +38,7 @@ def main() -> None:
         pct = int(fraction * 100) // 10 * 10
         if last.get(stage) != pct:
             last[stage] = pct
-            print(f"  {stage:<12} {pct:3d}%", flush=True)
+            print(f"  {stage:<12} {pct:3d}%", file=sys.stderr, flush=True)
 
     res = run_pipeline(args.audio, args.lang, args.mode, args.threshold, on_progress=show)
     print(json.dumps(res.model_dump(), ensure_ascii=False, indent=2))
