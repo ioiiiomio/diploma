@@ -5,7 +5,9 @@ procedure, so the comparison in the UI measures the effect of importance filteri
 
 - the transcript is rendered as "[SPEAKER_00] text" lines;
 - if it fits in SUMMARY_CHUNK_TOKENS, one LLM call writes the summary;
-- otherwise map-reduce: each chunk -> notes, then the notes -> the final summary (repeated if the notes are still too long).
+- otherwise map-reduce: each chunk -> notes, then the notes -> the final summary (repeated if the notes are still too long);
+- the summary length (sentences, bullets) grows with the length of the full recording, the same for both;
+- the final summary is cleaned: if the model wrote its bullet list twice, only the first list is kept.
 
 Decoding is greedy (no sampling), so the same input always gives the same summary.
 """
@@ -28,30 +30,78 @@ NOTHING_KEPT = {
 }
 
 SYSTEM = (
-    "You summarize transcripts of recorded speech (lectures, meetings, interviews, podcasts). "
-    "Be faithful to the transcript: do not add facts that are not in it. Transcripts come from speech "
-    "recognition and may contain recognition errors; infer the intended meaning when it is obvious."
+    "You summarize transcripts of recorded speech: lectures, meetings, interviews, podcasts. "
+    "Write in the third person and refer to people by role or label (the speaker, the interviewer, SPEAKER_01), "
+    "never as 'I' or 'we'. Use only information that is in the transcript. Transcripts come from speech "
+    "recognition and may contain errors; if a word looks misrecognised and the meaning is unclear, leave it out."
 )
 
 FINAL_PROMPT = (
-    "Summarize the following transcript in {language}. Write a concise summary of the main points, "
-    "decisions and conclusions as a short paragraph followed by 3-7 bullet points. "
-    "Write only the summary, in {language}.\n\nTranscript:\n{text}"
+    "Summarize the transcript below in {language}.\n\n"
+    "Start with one paragraph of {sentences} sentences: what the recording is and its main points. "
+    "Then write a list of {bullets} bullet points, each line starting with \"- \". One bullet per key point or topic; "
+    "if the recording covers several topics, every topic gets at least one bullet. Each bullet is a complete "
+    "sentence with the concrete details (names, places, numbers, reasons).\n\n"
+    "Write the paragraph and the list once each. Do not number the paragraph. No headings, no labels, "
+    "no second list, nothing after the last bullet. Write only the summary, in {language}.\n\nTranscript:\n{text}"
 )
 
 MAP_PROMPT = (
-    "This is part {i} of {n} of a long transcript. Write concise notes in {language} with the key points, "
-    "facts, numbers and decisions from this part. Write only the notes.\n\nTranscript part:\n{text}"
+    "This is part {i} of {n} of a long transcript. Write concise notes in {language}, in the third person, "
+    "with the key points, facts, names and numbers from this part. Write only the notes.\n\n"
+    "Transcript part:\n{text}"
 )
 
 REDUCE_PROMPT = (
-    "Below are notes made from consecutive parts of one long transcript. Combine them into one summary in "
-    "{language}: a short paragraph with the main points, decisions and conclusions, followed by 3-7 bullet "
-    "points. Remove repetition. Write only the summary, in {language}.\n\nNotes:\n{text}"
+    "Below are notes from consecutive parts of one transcript. Combine them into one summary in {language}.\n\n"
+    "Start with one paragraph of {sentences} sentences, then a list of {bullets} bullet points, each line starting with \"- \" "
+    "and each a complete sentence. Every topic in the notes gets at least one bullet. Third person, do not number "
+    "the paragraph, no headings or labels, no repetition, nothing after the last bullet.\n\nNotes:\n{text}"
 )
 
 Generate = Callable[[str], str]
 CountTokens = Callable[[str], int]
+
+def summary_length(tokens: int) -> dict[str, str]:
+    """Target size of the summary, growing with the length of the recording (in tokens of the full transcript).
+
+    The bullet count is an exact number, not a range: small models given "3-7" almost always write 3.
+    """
+    if tokens < 800:        # up to ~5 minutes of speech
+        return {"sentences": "2-3", "bullets": "exactly 4"}
+    if tokens < 3000:       # up to ~20 minutes
+        return {"sentences": "3-4", "bullets": "exactly 7"}
+    return {"sentences": "4-6", "bullets": "exactly 10"}
+
+
+_REPEATED_DASH = re.compile(r"^(\s*)(?:[-*•]\s+){2,}")
+_BULLET = re.compile(r"\s*([-*•]|\d+[.)])\s+")
+_LEADING_NUMBER = re.compile(r"^\s*1[.)]\s+")
+
+
+def keep_first_list(text: str) -> str:
+    """Keep the text up to the end of the first bullet list; drop a repeated list or anything written after it.
+
+    A list only counts as finished once it has at least two items, so a paragraph the model numbered "1." is not
+    mistaken for a one-item list (and the stray "1." is removed).
+    """
+    lines = text.strip().splitlines()
+    if lines and _LEADING_NUMBER.match(lines[0]) and not any(_BULLET.match(l) for l in lines[1:2]):
+        lines[0] = _LEADING_NUMBER.sub("", lines[0], count=1)
+    out, items, list_done = [], 0, False
+    for line in lines:
+        line = _REPEATED_DASH.sub(r"\1- ", line)  # "- - point" -> "- point"
+        if _BULLET.match(line):
+            if list_done:
+                break
+            items += 1
+        elif items >= 2:
+            if line.strip():
+                break  # prose after the list
+            list_done = True  # blank line after the list: a second list after it gets cut
+            continue
+        out.append(line)
+    return "\n".join(out).strip()
 
 
 def chunk_lines(lines: list[str], count_tokens: CountTokens, max_tokens: int) -> list[str]:
@@ -70,15 +120,18 @@ def chunk_lines(lines: list[str], count_tokens: CountTokens, max_tokens: int) ->
 
 
 def summarize_lines(lines: list[str], lang: str, generate: Generate, count_tokens: CountTokens, chunk_tokens: int,
-                    progress: Callable[[float], None] | None = None) -> str:
+                    progress: Callable[[float], None] | None = None, length_tokens: int | None = None) -> str:
     language = LANG_NAMES[lang]
     if not lines:
         return NOTHING_KEPT[lang]
     if progress:
         progress(0.0)
+    if length_tokens is None:
+        length_tokens = sum(count_tokens(line) for line in lines)
+    size = summary_length(length_tokens)
     chunks = chunk_lines(lines, count_tokens, chunk_tokens)
     if len(chunks) == 1:
-        out = generate(FINAL_PROMPT.format(language=language, text=chunks[0]))
+        out = generate(FINAL_PROMPT.format(language=language, text=chunks[0], **size))
         if progress:
             progress(1.0)
         return out
@@ -99,8 +152,8 @@ def summarize_lines(lines: list[str], lang: str, generate: Generate, count_token
         groups = chunk_lines(notes, count_tokens, chunk_tokens)
         if len(groups) == len(notes):  # every note is already a chunk on its own: merging cannot shrink it
             break
-        notes =[generate(REDUCE_PROMPT.format(language=language, text=g)) for g in groups]
-    out = generate(REDUCE_PROMPT.format(language=language, text=joined))
+        notes = [generate(REDUCE_PROMPT.format(language=language, text=g, **size)) for g in groups]
+    out = generate(REDUCE_PROMPT.format(language=language, text=joined, **size))
     if progress:
         progress(1.0)
     return out
@@ -147,7 +200,7 @@ def _llm(cfg: RealPipelineConfig) -> tuple[Generate, CountTokens]:
         with torch.inference_mode():
             out = model.generate(
                 **enc, max_new_tokens=cfg.summary_max_new_tokens, do_sample=False,
-                repetition_penalty=1.05, pad_token_id=tok.pad_token_id or tok.eos_token_id,
+                repetition_penalty=1.1, pad_token_id=tok.pad_token_id or tok.eos_token_id,
             )
         answer = tok.decode(out[0, enc["input_ids"].shape[1]:], skip_special_tokens=True)
         return _THINK.sub("", answer).strip()
@@ -156,8 +209,17 @@ def _llm(cfg: RealPipelineConfig) -> tuple[Generate, CountTokens]:
 
 
 def summarize(lines: list[str], lang: str, cfg: RealPipelineConfig,
-              progress: Callable[[float], None] | None = None) -> str:
+              progress: Callable[[float], None] | None = None,
+              length_lines: list[str] | None = None) -> str:
+    """Summary of `lines`; its length is set from `length_lines` (default: `lines` themselves).
+
+    For the filtered/baseline comparison pass the FULL transcript as `length_lines` in both calls, so both
+    summaries get the same length budget and differ only in what the summarizer was shown.
+    """
     if not lines:
         return NOTHING_KEPT[lang]
     generate, count_tokens = _llm(cfg)
-    return summarize_lines(lines, lang, generate, count_tokens, cfg.summary_chunk_tokens, progress)
+    length_tokens = sum(count_tokens(line) for line in length_lines) if length_lines else None
+    summary = summarize_lines(lines, lang, generate, count_tokens, cfg.summary_chunk_tokens, progress, length_tokens)
+    # cleaned only here, on the final summary: the map-step notes may legitimately contain several lists
+    return keep_first_list(summary)

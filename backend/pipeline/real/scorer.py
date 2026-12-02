@@ -7,6 +7,13 @@ Supported model heads
   The thresholds and max_len come from `summy_config.json` next to the weights (written by the training script);
   without that file: 0.5 / 1.5 / 2.5 / 3.5, i.e. round half up (Python's round() would give 2.5 -> 2).
 
+Besides the integer score, every segment gets a continuous importance value:
+- regression: the raw model output;
+- classification: the expected score, sum(p_k * k) over the softmax.
+The value is what `keep_top` ranks by. A regression model trained with MSE squeezes its outputs towards the mean
+(most segments end up between 1.5 and 2.5, i.e. "2"), so a fixed threshold keeps either too little (>= 3) or almost
+everything (>= 2); the order of the raw values is still informative, so keeping the top share works.
+
 SCORER_CONTEXT=k feeds the k previous and k next segments as a second text (tokenizer text pair). Use it only
 if the model was trained the same way; the default 0 scores each segment on its own.
 """
@@ -15,6 +22,7 @@ from __future__ import annotations
 import bisect
 import json
 import logging
+import math
 import os
 import re
 from collections.abc import Callable
@@ -44,6 +52,21 @@ def regression_to_score(value: float, thresholds: tuple[float, ...] = DEFAULT_TH
     if len(thresholds) != 4 or list(thresholds) != sorted(thresholds):
         raise ValueError(f"need 4 increasing thresholds, got {thresholds}")
     return bisect.bisect_right(thresholds, value)
+
+
+def keep_top(values: list[float], ratio: float) -> list[bool]:
+    """Keep the `ratio` share of segments with the highest importance value (at least one segment).
+
+    Ties are broken by position (earlier first), so the result is deterministic.
+    """
+    if not values:
+        return []
+    if not 0 < ratio <= 1:
+        raise ValueError(f"keep ratio must be in (0, 1], got {ratio}")
+    k = max(1, math.ceil(len(values) * ratio))
+    order = sorted(range(len(values)), key=lambda i: (-values[i], i))
+    chosen = set(order[:k])
+    return [i in chosen for i in range(len(values))]
 
 
 def _training_config(repo_id: str, cfg: RealPipelineConfig) -> dict:
@@ -112,11 +135,13 @@ def preload(cfg: RealPipelineConfig, langs: tuple[str, ...] = ("en", "ru", "kk")
         _load(repo, cfg)
 
 
-def score(texts: list[str], lang: str, cfg: RealPipelineConfig,
-          progress: Callable[[float], None] | None = None) -> list[int]:
+def score_detailed(texts: list[str], lang: str, cfg: RealPipelineConfig,
+                   progress: Callable[[float], None] | None = None) -> tuple[list[int], list[float]]:
+    """(integer scores 0-4, continuous importance values) for every segment."""
     tok, model, mapping, torch, thresholds, max_length = _load(cfg.scorer_for(lang), cfg)
     seg_texts, ctx_texts = build_inputs(texts, cfg.scorer_context)
     scores: list[int] = []
+    values: list[float] = []
     bs = max(cfg.scorer_batch_size, 1)
     for start in range(0, len(seg_texts), bs):
         batch = seg_texts[start:start + bs]
@@ -126,9 +151,26 @@ def score(texts: list[str], lang: str, cfg: RealPipelineConfig,
         with torch.inference_mode():
             logits = model(**enc).logits.float().cpu()
         if mapping is None:
-            scores += [regression_to_score(v, thresholds) for v in logits[:, 0].tolist()]
+            raw = logits[:, 0].tolist()
+            values += raw
+            scores += [regression_to_score(v, thresholds) for v in raw]
         else:
+            probs = logits.softmax(dim=-1)
+            label_scores = torch.tensor(mapping, dtype=probs.dtype)
+            values += (probs * label_scores).sum(dim=-1).tolist()
             scores += [mapping[i] for i in logits.argmax(dim=-1).tolist()]
         if progress:
             progress(min((start + len(batch)) / len(seg_texts), 1.0))
-    return scores
+    if values:
+        ordered = sorted(values)
+        log.info("importance values", extra={
+            "min": round(ordered[0], 3), "median": round(ordered[len(ordered) // 2], 3), "max": round(ordered[-1], 3),
+            "per_score": {s: scores.count(s) for s in range(5)},
+        })
+    return scores, values
+
+
+def score(texts: list[str], lang: str, cfg: RealPipelineConfig,
+          progress: Callable[[float], None] | None = None) -> list[int]:
+    """Integer scores only (kept for callers and tests that use the old interface)."""
+    return score_detailed(texts, lang, cfg, progress)[0]
