@@ -212,6 +212,9 @@ The filtered and the baseline summary use the **same prompts and the same proced
 
 ### Running it on a GPU server
 
+> **Public demo for testers** (Vercel + Neon + Upstash + Cloudflare R2 + a RunPod GPU worker): see
+> [docs/DEPLOY.md](docs/DEPLOY.md). The section below is the single-VM alternative.
+
 The whole stack runs on one rented GPU **VM** (Docker must run on it, so a provider that gives you a container
 "pod" instead of a VM will not work). Requirements: NVIDIA driver, Docker with Compose ≥ 2.24.4, NVIDIA Container
 Toolkit (`docker run --rm --gpus all ubuntu nvidia-smi` must print the GPU). GPU memory: 40–48 GB for the defaults

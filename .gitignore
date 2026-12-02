@@ -43,3 +43,7 @@ uploads/
 .vscode/
 ml_models/
 .venv-*/
+
+# deployment
+.vercel/
+summyai.env
